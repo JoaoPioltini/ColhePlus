@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -55,6 +56,7 @@ public class LoteService {
         return loteRepository.findAll();
     }
 
+    @Transactional
     public Lote cancelarLote(Long id, String authorizationHeader) {
         Usuario usuario = authService.autenticarComTermo(authorizationHeader, "PRODUTOR");
         Lote lote = buscarLote(id);
@@ -64,12 +66,14 @@ public class LoteService {
         return loteRepository.save(lote);
     }
 
+    @Transactional
     public Lote desativarLote(Long id) {
         Lote lote = buscarLote(id);
         lote.setStatus("DESATIVADO");
         return loteRepository.save(lote);
     }
 
+    @Transactional
     public void excluirLote(Long id, String authorizationHeader) {
         Usuario usuario = authService.autenticarComTermo(authorizationHeader, "PRODUTOR");
         Lote lote = buscarLote(id);
@@ -79,7 +83,7 @@ public class LoteService {
     }
 
     private Lote buscarLote(Long id) {
-        return loteRepository.findById(id)
+        return loteRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lote não encontrado"));
     }
 
