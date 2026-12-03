@@ -87,10 +87,10 @@ public class PedidoService {
 
     @Transactional
     public Pedido cancelarPedido(Long id, String authorizationHeader) {
+        Usuario usuario = authService.autenticarComTermo(authorizationHeader, "COMPRADOR");
         Lote lote = buscarLoteDoPedidoComBloqueio(id);
         Pedido pedido = pedidoRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido não encontrado"));
-        Usuario usuario = authService.autenticarComTermo(authorizationHeader, "COMPRADOR");
         if (!usuario.getId().equals(pedido.getCompradorId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Pedido pertence a outro comprador");
         }
@@ -108,8 +108,8 @@ public class PedidoService {
 
     @Transactional
     public Pedido confirmarRetirada(Long id, String codigo, String authorizationHeader) {
-        Lote lote = buscarLoteDoPedidoComBloqueio(id);
         Usuario produtor = authService.autenticarComTermo(authorizationHeader, "PRODUTOR");
+        Lote lote = buscarLoteDoPedidoComBloqueio(id);
         Pedido pedido = pedidoRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido não encontrado"));
         if (!produtor.getId().equals(lote.getProdutorId())) {
