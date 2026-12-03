@@ -10,6 +10,7 @@ import java.security.SecureRandom;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -32,6 +33,7 @@ public class PedidoService {
         this.geolocalizacaoService = geolocalizacaoService;
     }
 
+    @Transactional
     public Pedido criarPedido(Pedido pedido, String authorizationHeader) {
         Usuario comprador = authService.autenticarComTermo(authorizationHeader, "COMPRADOR");
         if (pedido.getLoteId() == null) {
@@ -41,7 +43,7 @@ public class PedidoService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantidade deve ser maior que zero");
         }
 
-        Lote lote = loteRepository.findById(pedido.getLoteId())
+        Lote lote = loteRepository.findByIdForUpdate(pedido.getLoteId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lote não encontrado"));
 
         if (!"ABERTO".equals(lote.getStatus())) {
@@ -83,15 +85,15 @@ public class PedidoService {
         return pedidos;
     }
 
+    @Transactional
     public Pedido cancelarPedido(Long id, String authorizationHeader) {
+        Usuario usuario = authService.autenticarComTermo(authorizationHeader, "COMPRADOR");
+        Lote lote = buscarLoteDoPedidoComBloqueio(id);
         Pedido pedido = pedidoRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido não encontrado"));
-        Usuario usuario = authService.autenticarComTermo(authorizationHeader, "COMPRADOR");
         if (!usuario.getId().equals(pedido.getCompradorId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Pedido pertence a outro comprador");
         }
-        Lote lote = loteRepository.findById(pedido.getLoteId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lote não encontrado"));
         if (!"ABERTO".equals(lote.getStatus())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pedidos de lote ativado não podem ser alterados");
         }
@@ -104,12 +106,12 @@ public class PedidoService {
         return salvo;
     }
 
+    @Transactional
     public Pedido confirmarRetirada(Long id, String codigo, String authorizationHeader) {
         Usuario produtor = authService.autenticarComTermo(authorizationHeader, "PRODUTOR");
+        Lote lote = buscarLoteDoPedidoComBloqueio(id);
         Pedido pedido = pedidoRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido não encontrado"));
-        Lote lote = loteRepository.findById(pedido.getLoteId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lote não encontrado"));
         if (!produtor.getId().equals(lote.getProdutorId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Pedido pertence a outro produtor");
         }
@@ -124,6 +126,13 @@ public class PedidoService {
         }
         pedido.setStatus("RETIRADO");
         return pedidoRepository.save(pedido);
+    }
+
+    private Lote buscarLoteDoPedidoComBloqueio(Long pedidoId) {
+        Long loteId = pedidoRepository.findLoteIdById(pedidoId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido não encontrado"));
+        return loteRepository.findByIdForUpdate(loteId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lote não encontrado"));
     }
 
     private double calcularVolumeAgrupado(Long loteId) {

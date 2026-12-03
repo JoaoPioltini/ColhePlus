@@ -1,23 +1,36 @@
 name: CD Deploy EC2
 
 on:
-  push:
-    branches:
-      - main
+  workflow_call:
+    secrets:
+      EC2_HOST:
+        required: true
+      EC2_SSH_KEY:
+        required: true
+
+permissions:
+  contents: read
 
 jobs:
   deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    concurrency:
+      group: colheplus-ec2-production
+      cancel-in-progress: false
 
     steps:
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.0.0
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
         with:
+          envs: DEPLOY_SHA
           host: ${{ secrets.EC2_HOST }}
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
-          script_stop: true
           script: |
+            set -eu
             cd ColhePlus
 
             if [ -f app.pid ]; then
@@ -26,7 +39,7 @@ jobs:
             fi
 
             git fetch origin main
-            git reset --hard origin/main
+            git reset --hard "$DEPLOY_SHA"
             git clean -fdx
 
             if ! command -v docker >/dev/null 2>&1; then

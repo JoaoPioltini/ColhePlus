@@ -12,6 +12,7 @@ import com.colheplus.model.Usuario;
 import com.colheplus.repository.UsuarioRepository;
 import com.colheplus.service.TermoService;
 import java.time.LocalDateTime;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -119,7 +120,7 @@ class AdminControllerTest {
         Usuario admin = new Usuario();
         admin.setNome("Admin Teste");
         admin.setEmail(email);
-        admin.setSenhaHash("123456");
+        admin.setSenhaHash(new BCryptPasswordEncoder().encode("123456"));
         admin.setPapel("ADMIN");
         admin.setAtivo(true);
         admin.setTermoAceito(true);
