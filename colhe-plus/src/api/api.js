@@ -75,6 +75,8 @@ export const authApi = {
   /** POST /auth/login → retorna { token, usuario } */
   login: (email, senha) => request("POST", "/auth/login", { email, senha }),
 
+  logout: (token) => request("POST", "/auth/logout", null, token),
+
   /** GET /termo → retorna { id, versao, conteudo, dataPublicacao } */
   getTermo: (token) => request("GET", "/termo", null, token),
 

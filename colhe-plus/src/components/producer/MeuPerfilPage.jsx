@@ -11,7 +11,7 @@ import { useAuth } from "../../context/AuthContext";
 import { Button, Input, Card, Toast, ErrorMessage } from "../common";
 
 export function MeuPerfilPage() {
-  const { usuario, token, atualizarUsuario } = useAuth();
+  const { usuario, token, atualizarUsuario, logout } = useAuth();
 
   const [form, setForm] = useState({
     nome: usuario?.nome || "",
@@ -107,6 +107,10 @@ export function MeuPerfilPage() {
         latitude: form.latitude === "" ? null : parseFloat(form.latitude),
         longitude: form.longitude === "" ? null : parseFloat(form.longitude),
       }, token);
+      if (form.senhaHash.trim()) {
+        await logout();
+        return;
+      }
       atualizarUsuario(updated);
       setForm((dados) => ({ ...dados, senhaHash: "" }));
       setToast({ message: "Perfil atualizado com sucesso!", type: "success" });
