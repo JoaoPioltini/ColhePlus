@@ -38,6 +38,12 @@ public class AuthController {
         return authService.login(request);
     }
 
+    @PostMapping("/auth/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@RequestHeader(value = "Authorization", required = false) String authorization) {
+        authService.logout(authorization);
+    }
+
     @GetMapping("/termo")
     public TermoResponse getTermo() {
         TermoResponsabilidade termo = termoService.buscarTermoAtual();

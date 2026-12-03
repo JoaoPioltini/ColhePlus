@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 public class Usuario {
@@ -34,6 +35,9 @@ public class Usuario {
 
     @JsonIgnore
     private String tokenSessao;
+
+    @JsonIgnore
+    private Instant sessaoExpiraEm;
 
     public Long getId() {
         return id;
@@ -129,5 +133,12 @@ public class Usuario {
 
     public void setTokenSessao(String tokenSessao) {
         this.tokenSessao = tokenSessao;
+    }
+    public Instant getSessaoExpiraEm() {
+        return sessaoExpiraEm;
+    }
+
+    public void setSessaoExpiraEm(Instant sessaoExpiraEm) {
+        this.sessaoExpiraEm = sessaoExpiraEm;
     }
 }

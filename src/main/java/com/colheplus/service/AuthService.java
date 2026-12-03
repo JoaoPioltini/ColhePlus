@@ -6,26 +6,38 @@ import com.colheplus.model.Usuario;
 import com.colheplus.repository.UsuarioRepository;
 import java.time.LocalDateTime;
 import java.util.Arrays;
-import java.util.UUID;
+import java.time.Duration;
+import java.time.Instant;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 
 @Service
+@Transactional
 public class AuthService {
 
     private final UsuarioRepository usuarioRepository;
     private final TermoService termoService;
+    private final Duration sessionTtl;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
-    public AuthService(UsuarioRepository usuarioRepository, TermoService termoService) {
+    public AuthService(UsuarioRepository usuarioRepository, TermoService termoService,
+            @Value("${colhe.auth.session-ttl:PT8H}") Duration sessionTtl) {
         this.usuarioRepository = usuarioRepository;
         this.termoService = termoService;
+        if (sessionTtl.isZero() || sessionTtl.isNegative()) {
+            throw new IllegalArgumentException("Duração da sessão deve ser positiva");
+        }
+        this.sessionTtl = sessionTtl;
     }
 
     public Usuario cadastrar(Usuario usuario) {
         validarCadastro(usuario);
+        usuario.setId(null);
+        revogarSessao(usuario);
         usuario.setEmail(usuario.getEmail().trim().toLowerCase());
         usuario.setSenhaHash(passwordEncoder.encode(usuario.getSenhaHash()));
         usuario.setTermoAceito(false);
@@ -36,7 +48,7 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
-        Usuario usuario = usuarioRepository.findByEmail(normalizarEmail(request.getEmail()))
+        Usuario usuario = usuarioRepository.findByEmailForUpdate(normalizarEmail(request.getEmail()))
                 .orElseThrow(() -> erroCredenciais());
 
         if (!senhaConfere(request.getSenha(), usuario.getSenhaHash())) {
@@ -46,9 +58,11 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Usuário inativo");
         }
 
-        usuario.setTokenSessao(UUID.randomUUID().toString());
+        String token = SessionTokens.generate();
+        usuario.setTokenSessao(SessionTokens.hash(token));
+        usuario.setSessaoExpiraEm(Instant.now().plus(sessionTtl));
         Usuario salvo = usuarioRepository.save(usuario);
-        return new AuthResponse(salvo.getTokenSessao(), salvo);
+        return new AuthResponse(token, salvo);
     }
 
     public void aceitarTermo(String authorizationHeader) {
@@ -79,6 +93,7 @@ public class AuthService {
         }
         if (!campoVazio(dados.getSenhaHash())) {
             usuario.setSenhaHash(passwordEncoder.encode(dados.getSenhaHash()));
+            revogarSessao(usuario);
         }
         return usuarioRepository.save(usuario);
     }
@@ -88,8 +103,11 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token ausente");
         }
         String token = authorizationHeader.substring("Bearer ".length());
-        Usuario usuario = usuarioRepository.findByTokenSessao(token)
+        Usuario usuario = usuarioRepository.findByTokenSessaoForUpdate(SessionTokens.hash(token))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token inválido"));
+        if (usuario.getSessaoExpiraEm() == null || !usuario.getSessaoExpiraEm().isAfter(Instant.now())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão expirada");
+        }
         if (!Boolean.TRUE.equals(usuario.getAtivo())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Usuário inativo");
         }
@@ -145,9 +163,19 @@ public class AuthService {
     }
 
     private boolean senhaConfere(String senha, String hashSalvo) {
-        if (hashSalvo != null && hashSalvo.startsWith("$2")) {
-            return passwordEncoder.matches(senha, hashSalvo);
-        }
-        return hashSalvo != null && hashSalvo.equals(senha);
+        return senha != null && hashSalvo != null
+                && hashSalvo.matches("\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53}")
+                && passwordEncoder.matches(senha, hashSalvo);
+    }
+
+    public void logout(String authorizationHeader) {
+        Usuario usuario = buscarPorAuthorizationHeader(authorizationHeader);
+        revogarSessao(usuario);
+        usuarioRepository.save(usuario);
+    }
+
+    private void revogarSessao(Usuario usuario) {
+        usuario.setTokenSessao(null);
+        usuario.setSessaoExpiraEm(null);
     }
 }

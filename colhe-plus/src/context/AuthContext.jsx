@@ -3,7 +3,7 @@
  *
  * Disponibiliza:
  *  - usuario: objeto com dados do usuário logado (ou null)
- *  - token: JWT para chamadas autenticadas
+ *  - token: token opaco para chamadas autenticadas
  *  - login(email, senha): autentica e redireciona
  *  - logout(): limpa sessão
  *  - loading: booleano enquanto verifica sessão inicial
@@ -19,15 +19,31 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Restaura sessão do localStorage ao carregar a SPA
+  // Confirma a validade da sessão no servidor ao restaurar a SPA.
   useEffect(() => {
+    let active = true;
     const storedToken = localStorage.getItem("colhe_token");
-    const storedUsuario = localStorage.getItem("colhe_usuario");
-    if (storedToken && storedUsuario) {
-      setToken(storedToken);
-      setUsuario(JSON.parse(storedUsuario));
+    async function restore() {
+      try {
+        if (storedToken) {
+          const perfil = await authApi.getPerfil(storedToken);
+          if (active && localStorage.getItem("colhe_token") === storedToken) {
+            setToken(storedToken);
+            setUsuario(perfil);
+            localStorage.setItem("colhe_usuario", JSON.stringify(perfil));
+          }
+        }
+      } catch {
+        if (active && localStorage.getItem("colhe_token") === storedToken) {
+          localStorage.removeItem("colhe_token");
+          localStorage.removeItem("colhe_usuario");
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
     }
-    setLoading(false);
+    restore();
+    return () => { active = false; };
   }, []);
 
   const login = useCallback(async (email, senha) => {
@@ -40,12 +56,20 @@ export function AuthProvider({ children }) {
     return data.usuario;
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    const currentToken = token || localStorage.getItem("colhe_token");
     setToken(null);
     setUsuario(null);
     localStorage.removeItem("colhe_token");
     localStorage.removeItem("colhe_usuario");
-  }, []);
+    if (currentToken) {
+      try {
+        await authApi.logout(currentToken);
+      } catch {
+        // A sessão pode estar expirada; a saída local deve funcionar mesmo sem rede.
+      }
+    }
+  }, [token]);
 
   const atualizarUsuario = useCallback((novosDados) => {
     const atualizado = { ...usuario, ...novosDados };
