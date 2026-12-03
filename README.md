@@ -1,405 +1,170 @@
-# 🌾 Colhe+
+# Colhe+
 
-**Colhe+** é uma plataforma digital desenvolvida para otimizar a comercialização agrícola por meio do agrupamento de demandas de pequenos e médios compradores em lotes de colheita viáveis.
+Projeto acadêmico de uma plataforma que conecta produtores agrícolas e compradores. Pedidos de diferentes compradores somam volume em um lote; quando o mínimo definido pelo produtor é atingido, o lote é ativado e seus pedidos são aceitos.
 
-O sistema conecta produtores rurais e compradores, permitindo que vários pedidos sejam somados em um mesmo lote. Quando a demanda total atinge o volume mínimo definido pelo produtor, a colheita se torna viável, reduzindo desperdícios e melhorando a eficiência econômica da produção agrícola.
+A proposta é estudar a viabilidade de agrupar pequenas demandas. O repositório não demonstra redução de desperdício ou aumento de rentabilidade medidos em operação comercial.
 
----
+## Funcionalidades implementadas
 
-## 🎯 Objetivo
+- Cadastro de produtores e compradores, login, logout e aceite versionado de termos.
+- Controle de acesso por perfil: produtor, comprador e administrador.
+- Criação, listagem e cancelamento de lotes; listagem de lotes próprios do produtor.
+- Criação e cancelamento de pedidos, limite de volume disponível e ativação pelo volume mínimo.
+- Entrega com validação de raio geográfico ou retirada, com código de confirmação.
+- Administração de usuários e desativação de lotes.
+- Edição de perfil e senha.
+- Frontend React integrado à API e empacotado no JAR do Spring Boot.
 
-O objetivo do **Colhe+** é reduzir perdas no campo e aumentar a rentabilidade dos produtores, tornando possível a comercialização de pequenas demandas por meio de um sistema de agrupamento inteligente.
+### Consistência dos pedidos
 
-A plataforma foi desenvolvida como um projeto acadêmico com foco em boas práticas de Engenharia de Software, arquitetura em camadas, integração entre frontend e backend, banco de dados relacional, autenticação, controle de acesso e automação com CI/CD.
+A criação de um pedido executa leitura, validação de saldo e gravações na mesma transação. Um bloqueio pessimista da linha do lote (`PESSIMISTIC_WRITE`) serializa alterações concorrentes nesse lote. Assim, uma segunda compra valida o saldo depois da conclusão da primeira.
 
----
+Cancelamento de pedidos, confirmação de retirada, cancelamento/desativação/exclusão de lotes também seguem o bloqueio do lote. A autenticação ocorre antes de adquirir esse bloqueio para manter uma ordem consistente de aquisição de locks. Uma falha na ativação reverte as gravações da transação.
 
-## 🚀 Principais Funcionalidades
+Os testes simulam duas compras simultâneas de 60 kg para um lote de 100 kg e verificam que somente uma é aprovada. Há testes de espera pelo bloqueio e rollback quando a ativação falha. A suíte usa H2 em modo PostgreSQL; isso não substitui testes no PostgreSQL de produção nem testes de carga.
 
-### 🔐 Autenticação e Controle de Acesso
+## Tecnologias
 
-O sistema possui autenticação de usuários e controle de permissões por tipo de perfil.
+| Área | Tecnologias |
+| --- | --- |
+| Backend | Java 21, Spring Boot 3.2.5, Spring Web, Spring Data JPA, Bean Validation |
+| Autenticação | BCrypt para senhas e tokens opacos com hash SHA-256 e expiração |
+| Frontend | React 18, JavaScript, Vite, Tailwind CSS |
+| Dados | PostgreSQL 16; H2 nos testes |
+| Qualidade | JUnit 5, MockMvc, Checkstyle |
+| Build e automação | Maven, Docker Compose, GitHub Actions |
+| Deploy configurado | EC2 via SSH, PostgreSQL em Docker, Nginx como proxy |
 
-Perfis previstos:
+## Executar localmente
 
-- Produtor
-- Comprador
-- Administrador
-
-Cada perfil possui acesso a funcionalidades específicas da plataforma.
-
----
-
-### 🌾 Gestão de Lotes
-
-Produtores podem cadastrar e gerenciar lotes agrícolas, definindo informações como:
-
-- produto;
-- volume disponível;
-- volume mínimo viável;
-- preço por kg;
-- taxa de entrega;
-- raio máximo de entrega;
-- status do lote.
-
----
-
-### 🛒 Gestão de Pedidos
-
-Compradores podem visualizar lotes disponíveis e realizar pedidos de compra.
-
-Os pedidos são agrupados automaticamente ao lote correspondente, contribuindo para que o volume mínimo de colheita seja atingido.
-
----
-
-### 🔁 Agrupamento Inteligente de Demanda
-
-A principal regra de negócio do Colhe+ é a soma dos pedidos feitos por diferentes compradores.
-
-Exemplo:
-
-```text
-Volume mínimo viável do lote: 800 kg
-
-Pedido 1: 200 kg
-Pedido 2: 300 kg
-Pedido 3: 300 kg
-
-Total agrupado: 800 kg
-Status: lote viável para colheita
-```
-
-Esse mecanismo permite que pequenas demandas se tornem economicamente viáveis quando agrupadas.
-
----
-
-### 🚚 Validação de Entrega por Localização
-
-O sistema considera a localização do produtor e do comprador para verificar a viabilidade da entrega, respeitando o raio máximo definido no lote.
-
----
-
-### 🛠 Administração
-
-Administradores podem acompanhar usuários, lotes e atividades gerais da plataforma.
-
----
-
-## 🧱 Estrutura do Projeto
-
-```text
-ColhePlus/
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-│
-├── colhe-plus/
-│   └── Frontend React + Vite
-│
-├── src/
-│   └── Backend Java + Spring Boot
-│
-├── compose.yaml
-├── pom.xml
-├── checkstyle.xml
-├── package-lock.json
-├── LICENSE
-└── README.md
-```
-
----
-
-## ⚙️ Tecnologias Utilizadas
-
-### Backend
-
-- Java 21
-- Spring Boot
-- Spring Web
-- Spring Data JPA
-- Spring Validation
-- Spring Security Crypto
-- Maven
-- PostgreSQL
-- H2 para testes
-- Lombok
-
-### Frontend
-
-- React
-- Vite
-- Tailwind CSS
-- JavaScript
-
-### Banco de Dados
-
-- PostgreSQL 16
-- Docker Compose
-
-### DevOps
-
-- GitHub Actions
-- Maven
-- Checkstyle
-- Testes automatizados
-
----
-
-# ▶️ Como Rodar o Projeto
-
-Esta seção mostra o passo a passo para executar o projeto localmente.
-
----
-
-## ✅ Pré-requisitos
-
-Antes de começar, verifique se você possui instalado:
-
-- Git
-- Java 21
-- Maven
-- Node.js
-- npm
-- Docker
-- Docker Compose
-
----
-
-## 1. Clonar o Repositório
+Pré-requisitos: Git, JDK **21**, Maven e Docker com Docker Compose. Para executar o frontend separadamente, use Node.js 20 e npm. O build Maven instala versões locais de Node/npm para compilar o frontend.
 
 ```bash
 git clone https://github.com/JoaoPioltini/ColhePlus.git
 cd ColhePlus
-```
-
----
-
-## 2. Subir o Banco de Dados PostgreSQL
-
-O projeto utiliza PostgreSQL via Docker Compose.
-
-Na raiz do projeto, execute:
-
-```bash
 docker compose up -d postgres
-```
-
-O banco será iniciado com as seguintes configurações:
-
-```text
-Banco: colheplus
-Usuário: colheplus
-Senha: colheplus
-Porta: 5432
-```
-
-URL padrão de conexão:
-
-```text
-jdbc:postgresql://localhost:5432/colheplus
-```
-
----
-
-## 3. Rodar o Backend
-
-Com o banco PostgreSQL em execução, rode a API Spring Boot:
-
-```bash
 mvn spring-boot:run
 ```
 
-A API será executada em:
+API: `http://localhost:8080`. O Compose configura PostgreSQL na porta `5432`, banco/usuário/senha `colheplus`. Essas credenciais são para desenvolvimento local.
 
-```text
-http://localhost:8080
-```
-
-## Local Frontend
-
-Run the React SPA from the `colhe-plus` directory after starting the backend API:
+Em outro terminal:
 
 ```bash
 cd colhe-plus
-npm install
+npm ci
 npm run dev
 ```
 
-By default, Vite serves the frontend at `http://localhost:5173`. Set
-`VITE_API_URL=http://localhost:8080` in `colhe-plus/.env.local` when the backend
-is running on the default local port.
+Frontend: `http://localhost:5173`. Se necessário, configure `VITE_API_URL=http://localhost:8080` em `colhe-plus/.env.local`.
 
----
-
-## 4. Rodar o Frontend
-
-Em outro terminal, entre na pasta do frontend:
-
-```bash
-cd colhe-plus
-```
-
-Instale as dependências:
-
-```bash
-npm install
-```
-
-Execute o frontend:
-
-```bash
-npm run dev
-```
-
-O frontend será executado em:
-
-```text
-http://localhost:5173
-```
-
----
-
-## 5. Rodando Backend e Frontend ao Mesmo Tempo
-
-Para usar o sistema completo localmente, mantenha três processos ativos:
-
-### Terminal 1 — Banco de dados
-
-```bash
-docker compose up -d postgres
-```
-
-### Terminal 2 — Backend
-
-```bash
-mvn spring-boot:run
-```
-
-### Terminal 3 — Frontend
-
-```bash
-cd colhe-plus
-npm install
-npm run dev
-```
-
-Depois, acesse:
-
-```text
-http://localhost:5173
-```
-
----
-
-## 🧪 Executando Testes
-
-Para executar os testes do backend:
-
-```bash
-mvn test
-```
-
----
-
-## 🧹 Verificando Qualidade do Código
-
-O projeto utiliza Checkstyle para validação de padrões de código.
-
-Execute:
-
-```bash
-mvn checkstyle:check
-```
-
----
-
-## 📦 Gerando o Build do Backend
-
-Para compilar o backend e gerar o arquivo `.jar`:
+Para executar a aplicação empacotada, incluindo o frontend:
 
 ```bash
 mvn clean package
+java -jar target/colheplus-1.0.jar
 ```
 
-Para executar o `.jar` gerado:
+Nesse modo, abra `http://localhost:8080`. O JAR é gerado pelo Maven; não existe imagem Docker da aplicação neste repositório. O `compose.yaml` contém somente o banco.
+
+## Configuração
+
+| Variável | Padrão | Uso |
+| --- | --- | --- |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/colheplus` | Conexão PostgreSQL |
+| `SPRING_DATASOURCE_USERNAME` | `colheplus` | Usuário do banco |
+| `SPRING_DATASOURCE_PASSWORD` | `colheplus` | Senha do banco |
+| `SESSION_TTL` | `PT8H` | Validade absoluta da sessão, em duração ISO-8601 positiva |
+| `VITE_API_URL` | vazio | URL da API, aplicada ao build do frontend |
+
+Exemplo: `SESSION_TTL=PT2H mvn spring-boot:run` limita novas sessões a duas horas. Não use as credenciais locais em uma implantação pública.
+
+## Autenticação e sessões
+
+1. Cadastre com `POST /auth/cadastro`. O contrato atual recebe a senha no campo `senhaHash`; apesar do nome, envie a senha original **apenas via HTTPS em ambiente público**. O servidor aplica BCrypt.
+2. Faça login com `POST /auth/login`, enviando `email` e `senha`.
+3. Use o token retornado no cabeçalho `Authorization: Bearer <token>`.
+4. Consulte e aceite a versão vigente dos termos antes das operações que exigem aceite.
+5. Encerre com `POST /auth/logout`.
+
+Os tokens têm 256 bits aleatórios e validade absoluta, sem renovação automática. O banco guarda somente seu hash SHA-256, sem expor hash da senha, hash do token ou vencimento no JSON de usuário. Existe uma sessão por usuário: um novo login substitui a anterior. Logout e troca de senha revogam a sessão; depois de trocar a senha é necessário entrar novamente.
+
+O frontend confirma a sessão ao recarregar. O logout limpa os dados locais mesmo quando a rede falha; nessa situação, a revogação no servidor não é garantida e o token continua sujeito à sua expiração.
+
+### Compatibilidade com dados anteriores
+
+- Sessões emitidas antes dessa implementação deixam de ser válidas; os usuários precisam entrar novamente.
+- O login **não aceita senha persistida em texto puro**. Cadastros novos já recebem BCrypt.
+- Antes de atualizar um banco legado, faça backup e identifique as contas com senhas fora do formato BCrypt. Migre essas credenciais com uma ferramenta de manutenção controlada usando BCrypt, ou estabeleça um fluxo de redefinição. Não remova o bloqueio de senhas em texto puro como solução.
+- Não há recuperação de senha implementada na aplicação. Esta alteração não executa uma migração automática de credenciais em produção.
+- O campo de expiração é criado pelo mecanismo atual de atualização de esquema do Hibernate. Para uma implantação real, substitua `ddl-auto=update` por migrações versionadas e revisadas.
+
+## Principais endpoints
+
+| Método e rota | Finalidade |
+| --- | --- |
+| `POST /auth/cadastro`, `POST /auth/login`, `POST /auth/logout` | Cadastro e sessão |
+| `GET /termo`, `POST /auth/aceite` | Termos de responsabilidade |
+| `GET /usuarios/me`, `PUT /usuarios/me` | Perfil |
+| `GET /lotes`, `GET /lotes/meus`, `POST /lotes` | Consultar e criar lotes |
+| `DELETE /lotes/{id}`, `PATCH /lotes/{id}/cancelar` | Alterar lotes próprios |
+| `GET /pedidos`, `POST /pedidos` | Consultar e criar pedidos |
+| `PATCH /pedidos/{id}/cancelar`, `PATCH /pedidos/{id}/retirada` | Cancelar pedido ou confirmar retirada |
+| `GET /admin/usuarios`, `DELETE /admin/usuarios/{id}` | Administração de usuários |
+| `GET /admin/lotes`, `PATCH /admin/lotes/{id}/desativar` | Administração de lotes |
+
+A presença de uma rota não significa acesso público: o servidor verifica sessão, perfil, propriedade do recurso e aceite dos termos conforme a operação.
+
+## Testes e qualidade
+
+Com Java 21 ativo:
 
 ```bash
-java -jar target/*.jar
+mvn checkstyle:check
+mvn clean verify
 ```
 
----
+`verify` compila o frontend, empacota o backend e executa a suíte. Os testes usam banco H2 em memória e não exigem Docker. Incluem fluxos HTTP de autenticação, permissões, lotes, pedidos, entrega e retirada, além de concorrência, rollback e ciclo de sessão.
 
-## 🏗️ Gerando o Build do Frontend
-
-Entre na pasta do frontend:
+Para executar os testes adicionados separadamente:
 
 ```bash
-cd colhe-plus
+mvn -Dtest=PedidoConcurrencyTest test
+mvn -Dtest=SessionLifecycleTest test
 ```
 
-Execute:
+## CI e deploy
 
-```bash
-npm run build
+- O workflow `CI Colhe+` valida pushes e PRs destinados a `main` ou `dev`: Checkstyle, build e testes.
+- Depois do job `build` aprovado, somente um **push na `main`** pode chamar o workflow reutilizável de CD.
+- PRs não executam deploy. Falha na validação impede a publicação.
+- O script remoto recebe o SHA do commit validado e faz checkout desse SHA, em vez de usar cegamente a ponta atual da branch.
+- Os deploys para EC2 são serializados. O script instala/verifica Docker, inicia PostgreSQL, compila o JAR, inicia o processo Java e configura Nginx.
+
+Secrets necessários no GitHub: `EC2_HOST` e `EC2_SSH_KEY`. A configuração pressupõe usuário SSH `ubuntu`, repositório em `~/ColhePlus` e Maven/Java 21 disponíveis no servidor.
+
+A existência do workflow não comprova que uma instância esteja ativa. Não há endpoint público de demonstração documentado. O script ainda não oferece rollback automatizado, publicação sem indisponibilidade ou um health check HTTP; verificar que o processo Java existe é uma checagem mais limitada. O Nginx configurado no repositório atende HTTP; HTTPS precisa ser provisionado antes de exposição pública.
+
+## Limitações e próximos passos
+
+- Projeto acadêmico em evolução, sem demonstração de escala, operação comercial ou métricas de impacto.
+- Não há pagamento integrado, recuperação de senha, MFA nem limitação de tentativas de login.
+- O frontend mantém o token em `localStorage`, com exposição a XSS; cookies HttpOnly e uma política de segurança de conteúdo exigem trabalho adicional.
+- Não há suíte automatizada de interface do frontend, monitoramento centralizado ou testes de carga.
+- Os valores monetários usam `Double`; cálculos financeiros reais precisam de uma representação decimal adequada.
+- Evoluir migrações de banco, documentação OpenAPI e validações de entrada continua sendo trabalho futuro.
+
+## Estrutura
+
+```text
+.github/workflows/    CI e CD
+colhe-plus/          Frontend React/Vite
+src/main/java/       Controllers, serviços, modelos, DTOs e repositórios
+src/test/java/       Testes de integração e concorrência
+compose.yaml         PostgreSQL local
+pom.xml              Build integrado
 ```
 
-Para visualizar o build localmente:
+## Licença
 
-```bash
-npm run preview
-```
-
----
-
-## 🔁 CI/CD
-
-O projeto possui pipeline de Integração Contínua com GitHub Actions.
-
-O workflow é executado em pushes e pull requests nas branches:
-
-- `main`
-- `dev`
-
-Etapas do pipeline:
-
-1. Clonagem do repositório.
-2. Configuração do Java 21.
-3. Cache do Maven.
-4. Verificação de qualidade com Checkstyle.
-5. Build do projeto com Maven.
-6. Execução dos testes automatizados.
-
----
-
-## 📌 Status do Projeto
-
-🚧 **Em desenvolvimento**
-
-O Colhe+ é um projeto acadêmico em evolução, com foco em boas práticas de desenvolvimento, arquitetura organizada, integração entre camadas e resolução de um problema real do setor agrícola.
-
----
-
-## 🧭 Próximos Passos
-
-Possíveis melhorias futuras:
-
-- finalizar autenticação completa;
-- melhorar a proteção das rotas;
-- adicionar mais testes automatizados;
-- documentar endpoints da API;
-- criar dashboard administrativo;
-- melhorar validações dos pedidos;
-- evoluir o deploy em nuvem;
-- containerizar mais partes da aplicação.
-
----
-
-## 👨‍💻 Equipe
-
-Projeto desenvolvido para fins acadêmicos.
-
----
-
-## 📄 Licença
-
-Este projeto está licenciado sob a licença MIT.
+MIT. Consulte [LICENSE](LICENSE).
